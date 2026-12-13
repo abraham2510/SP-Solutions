@@ -11,7 +11,9 @@ import {
   Tag,
   PhoneCall,
   ArrowRight,
+  Film,
 } from "lucide-react";
+import { parseVideoUrl } from "@/lib/video-helpers";
 import {
   getBlogPostBySlug,
   getRelatedBlogPosts,
@@ -247,6 +249,72 @@ export default async function BlogPostDetailPage({
         {/* Photo Gallery with Lightbox */}
         {post.gallery && post.gallery.length > 0 && (
           <NewsGalleryLightbox gallery={post.gallery} postTitle={post.title} />
+        )}
+
+        {/* Videos & Demonstrations */}
+        {post.videos && post.videos.length > 0 && (
+          <section className="space-y-4 pt-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#00266A]/8 text-[#00266A] flex items-center justify-center">
+                  <Film className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-[#10151C]">
+                    Videos &amp; Demonstrations
+                  </h2>
+                  <p className="text-xs text-[#5B6572]">
+                    {post.videos.length} {post.videos.length === 1 ? "video" : "videos"} attached
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`grid gap-5 ${
+                post.videos.length === 1
+                  ? "grid-cols-1"
+                  : "grid-cols-1 md:grid-cols-2"
+              }`}
+            >
+              {post.videos.map((vUrl, vIdx) => {
+                const parsed = parseVideoUrl(vUrl);
+                return (
+                  <div
+                    key={vIdx}
+                    className="rounded-2xl overflow-hidden border border-[#E7EAEE] bg-black aspect-video shadow-sm"
+                  >
+                    {parsed.type === "youtube" && parsed.embedUrl ? (
+                      <iframe
+                        src={parsed.embedUrl}
+                        title={`${post.title} Video ${vIdx + 1}`}
+                        className="w-full h-full border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        loading="lazy"
+                      />
+                    ) : parsed.type === "instagram" && parsed.embedUrl ? (
+                      <iframe
+                        src={parsed.embedUrl}
+                        title={`${post.title} Instagram Reel ${vIdx + 1}`}
+                        className="w-full h-full border-0 bg-black"
+                        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                        allowFullScreen
+                        loading="lazy"
+                      />
+                    ) : (
+                      <video
+                        src={vUrl}
+                        controls
+                        playsInline
+                        className="w-full h-full object-contain bg-black"
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
 
         {/* External Reference Link Callout */}

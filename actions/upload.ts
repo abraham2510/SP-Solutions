@@ -155,7 +155,7 @@ export async function uploadVideoAction(videoData: string, folder = "products/vi
   }
 }
 
-export async function getCloudinaryVideoUploadSignatureAction(folder = "products/videos") {
+export async function getCloudinaryUploadSignatureAction(folder = "sp-solutions") {
   await requireAdmin();
 
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
@@ -183,4 +183,8 @@ export async function getCloudinaryVideoUploadSignatureAction(folder = "products
     signature,
     folder,
   };
+}
+
+export async function getCloudinaryVideoUploadSignatureAction(folder = "products/videos") {
+  return getCloudinaryUploadSignatureAction(folder);
 }

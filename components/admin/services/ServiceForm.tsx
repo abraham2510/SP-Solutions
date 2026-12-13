@@ -4,9 +4,9 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createService, updateService } from "@/actions/services";
 import {
-  uploadImageAction,
-  getCloudinaryVideoUploadSignatureAction,
-} from "@/actions/upload";
+  uploadImagesToCloudinary,
+  uploadVideosToCloudinary,
+} from "@/lib/cloudinary-client";
 import { MultiImageUploader } from "../ui/MultiImageUploader";
 import { VideoLinksEditor } from "../ui/VideoLinksEditor";
 import {
@@ -122,83 +122,33 @@ export function ServiceForm({ mode, initialData }: ServiceFormProps) {
     setLoading(true);
     setUploadMessage(null);
 
-    let finalImages = [...images];
+    let finalImages: string[] = [];
+    let finalVideos: string[] = [];
 
-    // Upload any pending base64 data URLs to Cloudinary individually
-    for (let i = 0; i < finalImages.length; i++) {
-      const img = finalImages[i];
-      if (img.startsWith("data:image/")) {
-        setUploadMessage(`Uploading image ${i + 1} of ${finalImages.length}...`);
-        const uploadRes = await uploadImageAction(img, "services");
-        if (!uploadRes.success || !uploadRes.url) {
-          toast.error(uploadRes.error || "Failed to upload image to Cloudinary.");
-          setLoading(false);
-          setUploadMessage(null);
-          return;
-        }
-        finalImages[i] = uploadRes.url;
-      }
-    }
+    try {
+      // Upload any pending base64 data URLs directly to Cloudinary
+      finalImages = await uploadImagesToCloudinary(
+        images,
+        "services",
+        setUploadMessage,
+      );
 
-    // Upload any pending video files to Cloudinary (services/videos)
-    let finalVideos = [...videos];
-    let videoUploadCount = 0;
-    const totalPendingVideos = pendingVideoFiles.size;
-
-    for (let i = 0; i < finalVideos.length; i++) {
-      const vUrl = finalVideos[i];
-      const pendingFile = pendingVideoFiles.get(vUrl);
-      if (pendingFile) {
-        videoUploadCount++;
-        setUploadMessage(
-          `Uploading demonstration video ${videoUploadCount} of ${totalPendingVideos} to Cloudinary...`
-        );
-
-        const sigRes = await getCloudinaryVideoUploadSignatureAction(
-          "services/videos"
-        );
-        if (!sigRes.success || !sigRes.cloudName || !sigRes.apiKey) {
-          toast.error(
-            sigRes.error || "Failed to authenticate Cloudinary video upload."
-          );
-          setLoading(false);
-          setUploadMessage(null);
-          return;
-        }
-
-        const formData = new FormData();
-        formData.append("file", pendingFile);
-        formData.append("api_key", sigRes.apiKey);
-        formData.append("timestamp", String(sigRes.timestamp));
-        formData.append("signature", sigRes.signature);
-        formData.append("folder", sigRes.folder);
-
-        try {
-          const uploadRes = await fetch(
-            `https://api.cloudinary.com/v1_1/${sigRes.cloudName}/video/upload`,
-            {
-              method: "POST",
-              body: formData,
-            }
-          );
-          const data = await uploadRes.json();
-          if (!uploadRes.ok || !data.secure_url) {
-            toast.error(
-              data.error?.message || "Failed to upload video to Cloudinary."
-            );
-            setLoading(false);
-            setUploadMessage(null);
-            return;
-          }
-          finalVideos[i] = data.secure_url;
-        } catch (uploadErr) {
-          console.error("Video upload error:", uploadErr);
-          toast.error("Network error during video upload to Cloudinary.");
-          setLoading(false);
-          setUploadMessage(null);
-          return;
-        }
-      }
+      // Upload any pending video files directly to Cloudinary (services/videos)
+      finalVideos = await uploadVideosToCloudinary(
+        videos,
+        pendingVideoFiles,
+        "services/videos",
+        setUploadMessage,
+      );
+    } catch (uploadErr) {
+      toast.error(
+        uploadErr instanceof Error
+          ? uploadErr.message
+          : "Failed to upload media to Cloudinary.",
+      );
+      setLoading(false);
+      setUploadMessage(null);
+      return;
     }
 
     setUploadMessage("Saving service to database...");

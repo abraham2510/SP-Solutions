@@ -68,25 +68,42 @@ export function VideoLinksEditor({
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
-    // Limit to 100MB
-    if (file.size > 100 * 1024 * 1024) {
-      toast.error("Video file is too large (max 100MB).");
+    const validFiles: File[] = [];
+    for (const file of files) {
+      if (file.size > 100 * 1024 * 1024) {
+        toast.error(`Video "${file.name}" is too large (max 100MB).`);
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    if (validFiles.length === 0) {
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
 
-    const localPreviewUrl = URL.createObjectURL(file);
+    const nextMap = new Map(pendingFiles);
+    const newPreviewUrls: string[] = [];
+
+    for (const file of validFiles) {
+      const localPreviewUrl = URL.createObjectURL(file);
+      nextMap.set(localPreviewUrl, file);
+      newPreviewUrls.push(localPreviewUrl);
+    }
 
     if (onPendingFilesChange) {
-      const nextMap = new Map(pendingFiles);
-      nextMap.set(localPreviewUrl, file);
       onPendingFilesChange(nextMap);
     }
 
-    onChange([...videos, localPreviewUrl]);
-    toast.success("Video added to queue (will upload to Cloudinary on save)!");
+    onChange([...videos, ...newPreviewUrls]);
+    toast.success(
+      validFiles.length === 1
+        ? "Video added to queue (will upload to Cloudinary on save)!"
+        : `${validFiles.length} videos added to queue (will upload to Cloudinary on save)!`,
+    );
 
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -118,6 +135,7 @@ export function VideoLinksEditor({
         <div>
           <input
             type="file"
+            multiple
             ref={fileInputRef}
             onChange={handleFileUpload}
             accept="video/mp4,video/webm,video/quicktime,video/ogg"
@@ -130,7 +148,7 @@ export function VideoLinksEditor({
             className="w-full h-10 border-dashed border-[#00266A]/30 bg-[#00266A]/5 hover:bg-[#00266A]/10 text-[#00266A] rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-all"
           >
             <Upload className="w-4 h-4 text-[#00266A]" />
-            <span>Choose Video File (.mp4 / .mov)</span>
+            <span>Choose Video Files (.mp4 / .mov)</span>
           </Button>
           <p className="text-[10.5px] text-slate-400 text-center mt-1">
             Uploaded automatically to Cloudinary ({folder}) when you click Save.

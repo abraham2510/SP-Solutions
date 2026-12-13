@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
-import { X, Calendar, User, Tag, ExternalLink, ArrowLeft } from "lucide-react";
+import { X, Calendar, User, Tag, ExternalLink, ArrowLeft, Film } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { BlogGalleryItem } from "@/lib/types/blog";
+import { parseVideoUrl } from "@/lib/video-helpers";
 
 interface BlogPreviewModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ interface BlogPreviewModalProps {
     author?: string;
     tags?: string[];
     gallery?: BlogGalleryItem[];
+    videos?: string[];
     externalLink?: string | null;
     externalLinkText?: string | null;
     publishedAt?: Date | string;
@@ -128,6 +130,49 @@ export function BlogPreviewModal({ isOpen, onClose, data }: BlogPreviewModalProp
                     )}
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Videos */}
+          {data.videos && data.videos.length > 0 && (
+            <div className="space-y-4 pt-6 border-t border-slate-200">
+              <h3 className="text-lg font-bold text-[#10151C] flex items-center gap-2">
+                <Film className="w-5 h-5 text-[#00266A]" />
+                <span>Videos &amp; Demonstrations</span>
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {data.videos.map((vUrl, i) => {
+                  const parsed = parseVideoUrl(vUrl);
+                  return (
+                    <div key={i} className="rounded-xl overflow-hidden border border-slate-200 bg-black aspect-video shadow-2xs">
+                      {parsed.type === "youtube" && parsed.embedUrl ? (
+                        <iframe
+                          src={parsed.embedUrl}
+                          title={`Preview Video ${i + 1}`}
+                          className="w-full h-full border-0"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : parsed.type === "instagram" && parsed.embedUrl ? (
+                        <iframe
+                          src={parsed.embedUrl}
+                          title={`Preview Instagram Reel ${i + 1}`}
+                          className="w-full h-full border-0 bg-black"
+                          allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <video
+                          src={vUrl}
+                          controls
+                          playsInline
+                          className="w-full h-full object-contain bg-black"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

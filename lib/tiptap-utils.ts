@@ -1,4 +1,4 @@
-import { uploadImageAction } from "@/actions/upload";
+import { uploadFileDirectlyToCloudinary } from "@/lib/cloudinary-client";
 import type { Node as PMNode } from "@tiptap/pm/model"
 import type { Transaction } from "@tiptap/pm/state"
 import { clsx, type ClassValue } from "clsx"
@@ -387,32 +387,18 @@ export const handleImageUpload = async (
     );
   }
 
-  const base64 = await new Promise<string>((resolve, reject) => {
-    if (abortSignal?.aborted) {
-      reject(new Error("Upload cancelled"));
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onprogress = (event) => {
-      if (event.lengthComputable && onProgress) {
-        onProgress({ progress: Math.round((event.loaded / event.total) * 50) });
-      }
-    };
-    reader.onload = () => {
-      resolve(reader.result as string);
-    };
-    reader.onerror = () => reject(new Error("Failed to read image file"));
-    reader.readAsDataURL(file);
-  });
-
-  const uploadRes = await uploadImageAction(base64, "blogs/content");
-  if (!uploadRes.success || !uploadRes.url) {
-    throw new Error(uploadRes.error || "Failed to upload image to Cloudinary");
+  if (abortSignal?.aborted) {
+    throw new Error("Upload cancelled");
   }
 
+  onProgress?.({ progress: 30 });
+  const url = await uploadFileDirectlyToCloudinary(
+    file,
+    "blogs/content",
+    "image",
+  );
   onProgress?.({ progress: 100 });
-  return uploadRes.url;
+  return url;
 };
 
 

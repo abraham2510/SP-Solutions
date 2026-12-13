@@ -17,6 +17,7 @@ export interface BlogPost {
   author: string | null;
   tags: string[];
   gallery: BlogGalleryItem[];
+  videos: string[];
   externalLink: string | null;
   externalLinkText: string | null;
   status: BlogPostStatus;

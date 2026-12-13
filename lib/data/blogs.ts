@@ -31,6 +31,7 @@ function mapPost(p: any): BlogPost {
     author: p.author || "SP Solutions Team",
     tags: Array.isArray(p.tags) ? p.tags : [],
     gallery,
+    videos: Array.isArray(p.videos) ? p.videos : [],
     externalLink: p.externalLink,
     externalLinkText: p.externalLinkText,
     status: p.status,

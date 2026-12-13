@@ -23,8 +23,13 @@ import { toast } from "sonner";
 import { BlogRichTextEditor } from "./BlogRichTextEditor";
 import { BlogGalleryManager } from "./BlogGalleryManager";
 import { BlogPreviewModal } from "./BlogPreviewModal";
+import { VideoLinksEditor } from "../ui/VideoLinksEditor";
 import { createBlogPost, updateBlogPost } from "@/actions/blogs";
-import { uploadImageAction } from "@/actions/upload";
+import {
+  uploadFileDirectlyToCloudinary,
+  uploadImagesToCloudinary,
+  uploadVideosToCloudinary,
+} from "@/lib/cloudinary-client";
 import {
   BLOG_CATEGORIES,
   type BlogPost,
@@ -71,6 +76,10 @@ export function BlogForm({ initialData, mode }: BlogFormProps) {
   );
   const [gallery, setGallery] = useState<BlogGalleryItem[]>(
     initialData?.gallery || [],
+  );
+  const [videos, setVideos] = useState<string[]>(initialData?.videos || []);
+  const [pendingVideoFiles, setPendingVideoFiles] = useState<Map<string, File>>(
+    new Map(),
   );
   const [tags, setTags] = useState<string[]>(initialData?.tags || []);
   const [tagInput, setTagInput] = useState("");
@@ -120,22 +129,17 @@ export function BlogForm({ initialData, mode }: BlogFormProps) {
 
     setCoverUploading(true);
     try {
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-
-      const uploadRes = await uploadImageAction(base64, "blogs/covers");
-      if (uploadRes.success && uploadRes.url) {
-        setCoverImage(uploadRes.url);
-        toast.success("Cover image uploaded successfully!");
-      } else {
-        toast.error(uploadRes.error || "Failed to upload cover image.");
-      }
-    } catch {
-      toast.error("Failed to process image file.");
+      const url = await uploadFileDirectlyToCloudinary(
+        file,
+        "blogs/covers",
+        "image",
+      );
+      setCoverImage(url);
+      toast.success("Cover image uploaded successfully!");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to upload cover image.",
+      );
     } finally {
       setCoverUploading(false);
       e.target.value = "";
@@ -183,33 +187,36 @@ export function BlogForm({ initialData, mode }: BlogFormProps) {
       let finalCoverImage = coverImage.trim();
       if (finalCoverImage.startsWith("data:image/")) {
         setUploadMessage("Uploading cover image to Cloudinary...");
-        const uploadRes = await uploadImageAction(finalCoverImage, "blogs/covers");
-        if (!uploadRes.success || !uploadRes.url) {
-          toast.error(uploadRes.error || "Failed to upload cover image to Cloudinary.");
-          setIsSubmitting(false);
-          setUploadMessage(null);
-          return;
-        }
-        finalCoverImage = uploadRes.url;
+        finalCoverImage = await uploadFileDirectlyToCloudinary(
+          finalCoverImage,
+          "blogs/covers",
+          "image",
+        );
         setCoverImage(finalCoverImage);
       }
 
       // 2. Upload any gallery items that are still base64 data URLs
-      const finalGallery = [...gallery];
-      for (let i = 0; i < finalGallery.length; i++) {
-        if (finalGallery[i].url && finalGallery[i].url.startsWith("data:image/")) {
-          setUploadMessage(`Uploading gallery image ${i + 1} of ${finalGallery.length} to Cloudinary...`);
-          const uploadRes = await uploadImageAction(finalGallery[i].url, "blogs/gallery");
-          if (!uploadRes.success || !uploadRes.url) {
-            toast.error(uploadRes.error || `Failed to upload gallery image ${i + 1} to Cloudinary.`);
-            setIsSubmitting(false);
-            setUploadMessage(null);
-            return;
-          }
-          finalGallery[i] = { ...finalGallery[i], url: uploadRes.url };
-        }
-      }
+      const uploadedGalleryUrls = await uploadImagesToCloudinary(
+        gallery.map((g) => g.url),
+        "blogs/gallery",
+        setUploadMessage,
+      );
+      const finalGallery = gallery.map((item, idx) => ({
+        ...item,
+        url: uploadedGalleryUrls[idx] || item.url,
+      }));
       setGallery(finalGallery);
+
+      // 3. Upload any pending video files to Cloudinary (blogs/videos)
+      const finalVideos = await uploadVideosToCloudinary(
+        videos,
+        pendingVideoFiles,
+        "blogs/videos",
+        setUploadMessage,
+      );
+      const cleanVideos = finalVideos.map((v) => v.trim()).filter(Boolean);
+      setVideos(cleanVideos);
+      setPendingVideoFiles(new Map());
 
       setUploadMessage(submitStatus === "PUBLISHED" ? "Publishing post..." : "Saving draft...");
 
@@ -226,6 +233,7 @@ export function BlogForm({ initialData, mode }: BlogFormProps) {
         author: author.trim() || "SP Solutions Team",
         tags,
         gallery: finalGallery,
+        videos: cleanVideos,
         externalLink: externalLink.trim() || null,
         externalLinkText: externalLinkText.trim() || null,
         status: submitStatus,
@@ -498,6 +506,27 @@ export function BlogForm({ initialData, mode }: BlogFormProps) {
           <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs">
             <BlogGalleryManager items={gallery} onChange={setGallery} />
           </div>
+
+          {/* Videos & Demonstrations */}
+          <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+                Videos &amp; Demonstrations ({videos.length})
+              </label>
+              <span className="text-[11px] text-slate-500">
+                Upload multiple MP4/MOV clips or add YouTube / Instagram links
+              </span>
+            </div>
+            <VideoLinksEditor
+              videos={videos}
+              onChange={setVideos}
+              pendingFiles={pendingVideoFiles}
+              onPendingFilesChange={setPendingVideoFiles}
+              folder="blogs/videos"
+              emptyMessage="No videos added to this post yet."
+              emptySubMessage="Upload multiple video files (.mp4 / .mov) or paste YouTube / Instagram Reel links."
+            />
+          </div>
         </div>
 
         {/* Sidebar Settings Panel (1 col) */}
@@ -688,6 +717,7 @@ export function BlogForm({ initialData, mode }: BlogFormProps) {
           author,
           tags,
           gallery,
+          videos,
           externalLink,
           externalLinkText,
           publishedAt,

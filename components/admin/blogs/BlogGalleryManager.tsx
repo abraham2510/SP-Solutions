@@ -1,6 +1,6 @@
 "use client";
 
-import { uploadImageAction } from "@/actions/upload";
+import { uploadFileDirectlyToCloudinary } from "@/lib/cloudinary-client";
 
 import React, { useState } from "react";
 import {
@@ -65,31 +65,26 @@ export function BlogGalleryManager({
         const file = files[i];
         setUploadProgress(`Uploading image ${i + 1} of ${files.length} to Cloudinary...`);
 
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
+        const url = await uploadFileDirectlyToCloudinary(
+          file,
+          "blogs/gallery",
+          "image",
+        );
+        newItems.push({
+          url,
+          caption: "",
+          sortOrder: items.length + i,
         });
-
-        const uploadRes = await uploadImageAction(base64, "blogs/gallery");
-        if (uploadRes.success && uploadRes.url) {
-          newItems.push({
-            url: uploadRes.url,
-            caption: "",
-            sortOrder: items.length + i,
-          });
-        } else {
-          toast.error(uploadRes.error || `Failed to upload image ${file.name} to Cloudinary.`);
-        }
       }
 
       if (newItems.length > 0) {
         onChange([...items, ...newItems]);
         toast.success(`Uploaded ${newItems.length} gallery image(s) to Cloudinary.`);
       }
-    } catch {
-      toast.error("Failed to process image files.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to upload image files.",
+      );
     } finally {
       setUploading(false);
       setUploadProgress(null);

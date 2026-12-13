@@ -20,6 +20,7 @@ export const BlogPostSchema = z.object({
   author: z.string().max(100).optional().default("SP Solutions Team"),
   tags: z.array(z.string()).default([]),
   gallery: z.array(BlogGalleryItemSchema).default([]),
+  videos: z.array(z.string()).default([]),
   externalLink: z
     .string()
     .refine((val) => !val || val.startsWith("http://") || val.startsWith("https://") || val.startsWith("/"), {

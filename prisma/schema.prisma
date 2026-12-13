@@ -226,6 +226,7 @@ model BlogPost {
   author           String?     @default("SP Solutions Team")
   tags             String[]    @default([])
   gallery          Json?
+  videos           String[]    @default([])
   externalLink     String?
   externalLinkText String?
   status           PostStatus  @default(DRAFT)
